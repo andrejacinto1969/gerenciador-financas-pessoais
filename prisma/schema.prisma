@@ -1,0 +1,275 @@
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id               String   @id @default(uuid())
+  name             String
+  email            String   @unique
+  passwordHash     String
+  twoFactorEnabled Boolean  @default(false)
+  currency         String   @default("BRL")
+  language         String   @default("pt-BR")
+  theme            String   @default("dark")
+  avatarUrl        String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  accounts     Account[]
+  creditCards  CreditCard[]
+  categories   Category[]
+  tags         Tag[]
+  transactions Transaction[]
+  investments  Investment[]
+  goals        Goal[]
+  recurrences  Recurrence[]
+  alerts       Alert[]
+  auditLogs    AuditLog[]
+}
+
+model Account {
+  id             String   @id @default(uuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name           String
+  bankName       String
+  accountType    String   @default("CHECKING") // CHECKING, SAVINGS, PAYMENT, INVESTMENT, WALLET
+  agency         String?
+  accountNumber  String?
+  initialBalance Float    @default(0.0)
+  currentBalance Float    @default(0.0)
+  color          String   @default("#3B82F6")
+  isArchived     Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  transactions Transaction[]
+  goalDeposits GoalDeposit[]
+  recurrences  Recurrence[]
+}
+
+model CreditCard {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  brand      String   // Visa, Mastercard, Elo, Amex
+  totalLimit Float
+  closingDay Int      // Ex: 25
+  dueDay     Int      // Ex: 5
+  color      String   @default("#8B5CF6")
+  isArchived Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  invoices     CreditCardInvoice[]
+  transactions Transaction[]
+}
+
+model CreditCardInvoice {
+  id           String     @id @default(uuid())
+  creditCardId String
+  creditCard   CreditCard @relation(fields: [creditCardId], references: [id], onDelete: Cascade)
+  year         Int
+  month        Int
+  totalAmount  Float      @default(0.0)
+  status       String     @default("OPEN") // OPEN, CLOSED, PAID
+  dueDate      DateTime
+  paidAt       DateTime?
+  createdAt    DateTime   @default(now())
+
+  transactions Transaction[]
+}
+
+model Category {
+  id        String   @id @default(uuid())
+  userId    String?  // null se for global/sistema
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  type      String   // INCOME, EXPENSE
+  icon      String   @default("tag")
+  color     String   @default("#10B981")
+  isSystem  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  transactions Transaction[]
+  recurrences  Recurrence[]
+}
+
+model Tag {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  color     String   @default("#6B7280")
+  createdAt DateTime @default(now())
+
+  transactions TransactionTag[]
+}
+
+model Transaction {
+  id                  String   @id @default(uuid())
+  userId              String
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type                String   // INCOME, EXPENSE, TRANSFER
+  amount              Float
+  date                DateTime
+  time                String?
+  description         String
+  notes               String?
+  status              String   @default("PAID") // PENDING, PAID, CANCELLED
+  paymentMethod       String   @default("PIX")  // PIX, CASH, DEBIT_CARD, CREDIT_CARD, BOLETO, BANK_TRANSFER
+
+  categoryId          String
+  category            Category @relation(fields: [categoryId], references: [id])
+
+  accountId           String?
+  account             Account? @relation(fields: [accountId], references: [id])
+
+  creditCardId        String?
+  creditCard          CreditCard? @relation(fields: [creditCardId], references: [id])
+
+  invoiceId           String?
+  invoice             CreditCardInvoice? @relation(fields: [invoiceId], references: [id])
+
+  installmentNumber   Int?     @default(1)
+  totalInstallments   Int?     @default(1)
+  installationGroupId String?
+
+  isRecurring         Boolean  @default(false)
+  recurrenceId        String?
+  recurrence          Recurrence? @relation(fields: [recurrenceId], references: [id])
+
+  establishment       String?
+  supplierCnpj        String?
+  city                String?
+  state               String?
+
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  tags                TransactionTag[]
+  attachments         Attachment[]
+}
+
+model TransactionTag {
+  transactionId String
+  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  tagId         String
+  tag           Tag         @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([transactionId, tagId])
+}
+
+model Attachment {
+  id            String      @id @default(uuid())
+  transactionId String
+  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  fileName      String
+  fileUrl       String
+  mimeType      String
+  fileSize      Int
+  createdAt     DateTime    @default(now())
+}
+
+model Recurrence {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  description String
+  amount      Float
+  type        String   // INCOME, EXPENSE
+  frequency   String   @default("MONTHLY") // WEEKLY, MONTHLY, ANNUAL
+  startDate   DateTime
+  nextRunDate DateTime
+  categoryId  String
+  category    Category @relation(fields: [categoryId], references: [id])
+  accountId   String?
+  account     Account? @relation(fields: [accountId], references: [id])
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  transactions Transaction[]
+}
+
+model Investment {
+  id            String   @id @default(uuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tickerName    String
+  assetType     String   // TREASURY, CDB, STOCKS, FII, CRYPTO, SAVINGS
+  institution   String
+  quantity      Float
+  averagePrice  Float
+  currentPrice  Float
+  totalInvested Float
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  orders InvestmentTransaction[]
+}
+
+model InvestmentTransaction {
+  id           String     @id @default(uuid())
+  investmentId String
+  investment   Investment @relation(fields: [investmentId], references: [id], onDelete: Cascade)
+  type         String     // BUY, SELL, DIVIDEND
+  quantity     Float
+  pricePerUnit Float
+  fees         Float      @default(0.0)
+  totalAmount  Float
+  date         DateTime
+  createdAt    DateTime   @default(now())
+}
+
+model Goal {
+  id            String   @id @default(uuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title         String
+  targetAmount  Float
+  currentAmount Float    @default(0.0)
+  targetDate    DateTime
+  color         String   @default("#10B981")
+  icon          String   @default("target")
+  isCompleted   Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  deposits GoalDeposit[]
+}
+
+model GoalDeposit {
+  id        String   @id @default(uuid())
+  goalId    String
+  goal      Goal     @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  accountId String?
+  account   Account? @relation(fields: [accountId], references: [id])
+  amount    Float
+  date      DateTime @default(now())
+  notes     String?
+}
+
+model Alert {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String   // BILL_DUE, CARD_LIMIT_WARNING, GOAL_REACHED, LOW_BALANCE, UNUSUALLY_HIGH_EXPENSE
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  resource  String
+  entityId  String?
+  payload   String?
+  createdAt DateTime @default(now())
+}

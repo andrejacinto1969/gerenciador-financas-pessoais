@@ -1,0 +1,33 @@
+version: '3.8'
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: financas_app
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      - DATABASE_URL=postgresql://financas_user:financas_password@db:5432/financas_db?schema=public
+      - NODE_ENV=production
+      - JWT_SECRET=super_secret_jwt_key_financas_2026
+    depends_on:
+      - db
+
+  db:
+    image: postgres:16-alpine
+    container_name: financas_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: financas_user
+      POSTGRES_PASSWORD: financas_password
+      POSTGRES_DB: financas_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:
