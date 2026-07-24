@@ -13,9 +13,11 @@ echo.
 
 cd /d "%~dp0"
 
-:: Abre o navegador automaticamente em 3 segundos
-timeout /t 3 /nobreak >nul
-start "" http://localhost:3000
+:: 1. Inicia o servidor Next.js em segundo plano
+start /b npm run dev
 
-:: Inicia o servidor Next.js em produção
-npm start
+:: 2. Aguarda 3 segundos para o servidor subir na porta 3000
+timeout /t 3 /nobreak >nul
+
+:: 3. Abre o navegador automaticamente
+start "" http://localhost:3000
