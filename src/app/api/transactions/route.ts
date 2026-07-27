@@ -11,8 +11,8 @@ export async function GET(request: Request) {
     const search = searchParams.get('search');
     const month = searchParams.get('month');
     const year = searchParams.get('year');
+    const creditCardId = searchParams.get('creditCardId');
 
-    // Buscar usuário default
     const user = await prisma.user.findFirst();
     if (!user) return NextResponse.json({ error: 'Usuário não encontrado' }, { status: 404 });
 
@@ -21,6 +21,7 @@ export async function GET(request: Request) {
     if (type) whereClause.type = type;
     if (categoryId) whereClause.categoryId = categoryId;
     if (status) whereClause.status = status;
+    if (creditCardId) whereClause.creditCardId = creditCardId;
     if (search) {
       whereClause.OR = [
         { description: { contains: search } },
@@ -41,6 +42,7 @@ export async function GET(request: Request) {
         category: true,
         account: true,
         creditCard: true,
+        invoice: true,
       },
       orderBy: { date: 'desc' },
     });
@@ -61,7 +63,7 @@ export async function POST(request: Request) {
       description,
       categoryId,
       accountId,
-      creditCardId,
+      creditCardId: inputCardId,
       paymentMethod,
       totalInstallments = 1,
       notes,
@@ -73,15 +75,27 @@ export async function POST(request: Request) {
     if (!user) return NextResponse.json({ error: 'Usuário não encontrado' }, { status: 404 });
 
     const txDate = new Date(date);
+    const numInstallments = parseInt(totalInstallments || '1');
 
-    // Se for parcelado via Cartão de Crédito (RN04)
-    if (paymentMethod === 'CREDIT_CARD' && creditCardId && totalInstallments > 1) {
-      const card = await prisma.creditCard.findUnique({ where: { id: creditCardId } });
-      if (!card) return NextResponse.json({ error: 'Cartão não encontrado' }, { status: 400 });
+    // Se for Cartão de Crédito (Avulso ou Parcelado)
+    if (paymentMethod === 'CREDIT_CARD') {
+      let card = null;
+      if (inputCardId) {
+        card = await prisma.creditCard.findUnique({ where: { id: inputCardId } });
+      }
+      if (!card) {
+        card = await prisma.creditCard.findFirst({ where: { userId: user.id, isArchived: false } });
+      }
+      if (!card) {
+        return NextResponse.json(
+          { error: 'Nenhum cartão de crédito cadastrado. Por favor, cadastre um cartão primeiro.' },
+          { status: 400 }
+        );
+      }
 
       const plans = CreditCardManager.calculateInstallmentPlan(
         parseFloat(amount),
-        parseInt(totalInstallments),
+        numInstallments,
         txDate,
         card.closingDay,
         card.dueDay
@@ -91,7 +105,6 @@ export async function POST(request: Request) {
       const createdTransactions = [];
 
       for (const plan of plans) {
-        // Garantir fatura
         const invoiceYear = plan.dueDate.getFullYear();
         const invoiceMonth = plan.dueDate.getMonth() + 1;
 
@@ -114,10 +127,13 @@ export async function POST(request: Request) {
         const tx = await prisma.transaction.create({
           data: {
             userId: user.id,
-            type,
+            type: type || 'EXPENSE',
             amount: plan.amount,
-            date: plan.dueDate,
-            description: `${description} (${plan.installmentNumber}/${plan.totalInstallments})`,
+            date: numInstallments > 1 ? plan.dueDate : txDate,
+            description:
+              numInstallments > 1
+                ? `${description} (${plan.installmentNumber}/${plan.totalInstallments})`
+                : description,
             status: 'PENDING',
             paymentMethod: 'CREDIT_CARD',
             categoryId,
@@ -125,13 +141,12 @@ export async function POST(request: Request) {
             invoiceId: invoice.id,
             installmentNumber: plan.installmentNumber,
             totalInstallments: plan.totalInstallments,
-            installationGroupId,
+            installationGroupId: numInstallments > 1 ? installationGroupId : null,
             notes,
             establishment,
           },
         });
 
-        // Atualizar total da fatura
         await prisma.creditCardInvoice.update({
           where: { id: invoice.id },
           data: { totalAmount: { increment: plan.amount } },
@@ -140,10 +155,14 @@ export async function POST(request: Request) {
         createdTransactions.push(tx);
       }
 
-      return NextResponse.json({ success: true, count: createdTransactions.length, transactions: createdTransactions });
+      return NextResponse.json(
+        numInstallments > 1
+          ? { success: true, count: createdTransactions.length, transactions: createdTransactions }
+          : createdTransactions[0]
+      );
     }
 
-    // Transação Avulsa (À vista ou Débito / Pix)
+    // Transação Avulsa (Pix, Débito, Transferência, Dinheiro)
     const transaction = await prisma.transaction.create({
       data: {
         userId: user.id,
@@ -155,13 +174,11 @@ export async function POST(request: Request) {
         paymentMethod,
         categoryId,
         accountId: accountId || null,
-        creditCardId: creditCardId || null,
         notes,
         establishment,
       },
     });
 
-    // Se a transação é efetuada em conta bancária e status é PAID, atualizar saldo da conta (RN01)
     if (accountId && status === 'PAID') {
       const delta = type === 'INCOME' ? parseFloat(amount) : -parseFloat(amount);
       await prisma.account.update({

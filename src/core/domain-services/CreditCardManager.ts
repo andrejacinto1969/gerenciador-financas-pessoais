@@ -59,5 +59,27 @@ export class CreditCardManager {
     const limitAvailable = Math.max(0, Math.round((totalLimit - limitUsed) * 100) / 100);
     return { limitUsed, limitAvailable };
   }
+
+  /**
+   * Retorna o intervalo de 1 mês da fatura atual baseado no dia de fechamento
+   */
+  static getInvoiceCycle(closingDay: number, refDate: Date = new Date()) {
+    const year = refDate.getFullYear();
+    const month = refDate.getMonth();
+    const day = refDate.getDate();
+
+    let startDate: Date;
+    let endDate: Date;
+
+    if (day >= closingDay) {
+      startDate = new Date(year, month, closingDay, 0, 0, 0, 0);
+      endDate = new Date(year, month + 1, closingDay - 1, 23, 59, 59, 999);
+    } else {
+      startDate = new Date(year, month - 1, closingDay, 0, 0, 0, 0);
+      endDate = new Date(year, month, closingDay - 1, 23, 59, 59, 999);
+    }
+
+    return { startDate, endDate };
+  }
 }
 type Int = number;

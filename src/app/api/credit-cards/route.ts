@@ -16,16 +16,34 @@ export async function GET() {
         },
         transactions: {
           where: { status: 'PENDING' },
+          include: { category: true },
+          orderBy: { date: 'desc' },
         },
       },
     });
 
     const cardsWithMetrics = cards.map(card => {
+      const { startDate, endDate } = CreditCardManager.getInvoiceCycle(card.closingDay);
+
+      // Calcular despesas do ciclo atual (intervalo de 1 mês entre o fechamento)
+      const currentCycleTransactions = card.transactions.filter(tx => {
+        const txDate = new Date(tx.date);
+        return txDate >= startDate && txDate <= endDate;
+      });
+
+      const currentCycleSpent = currentCycleTransactions.reduce((acc, tx) => acc + tx.amount, 0);
       const unpaidTotal = card.transactions.reduce((acc, tx) => acc + tx.amount, 0);
       const { limitUsed, limitAvailable } = CreditCardManager.calculateCardLimit(card.totalLimit, unpaidTotal);
 
+      // Fatura não paga (aberta)
+      const unpaidInvoice = card.invoices.find(inv => inv.status !== 'PAID') || null;
+
       return {
         ...card,
+        unpaidInvoice,
+        currentCycleSpent: Math.round(currentCycleSpent * 100) / 100,
+        currentCycleStart: startDate.toISOString(),
+        currentCycleEnd: endDate.toISOString(),
         limitUsed,
         limitAvailable,
         usagePercentage: Math.round((limitUsed / card.totalLimit) * 1000) / 10,
