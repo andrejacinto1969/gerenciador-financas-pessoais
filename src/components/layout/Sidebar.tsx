@@ -22,7 +22,7 @@ const menuItems = [
   { href: '/contas', label: 'Contas Bancárias', icon: Building2 },
   { href: '/investimentos', label: 'Investimentos', icon: TrendingUp },
   { href: '/metas', label: 'Metas Financeiras', icon: Target },
-  { href: '/relatorios', label: 'Relatórios & DRE', icon: FileText },
+  { href: '/relatorios', label: 'Relatórios', icon: FileText },
   { href: '/inteligencia', label: 'Inteligência', icon: BrainCircuit },
   { href: '/configuracoes', label: 'Configurações', icon: Settings },
 ];

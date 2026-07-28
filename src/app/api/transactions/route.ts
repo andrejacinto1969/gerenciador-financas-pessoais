@@ -11,7 +11,11 @@ export async function GET(request: Request) {
     const search = searchParams.get('search');
     const month = searchParams.get('month');
     const year = searchParams.get('year');
+    const startDate = searchParams.get('startDate');
+    const endDate = searchParams.get('endDate');
     const creditCardId = searchParams.get('creditCardId');
+    const sortBy = searchParams.get('sortBy');
+    const sortOrder = searchParams.get('sortOrder') === 'asc' ? 'asc' : 'desc';
 
     const user = await prisma.user.findFirst();
     if (!user) return NextResponse.json({ error: 'Usuário não encontrado' }, { status: 404 });
@@ -30,10 +34,27 @@ export async function GET(request: Request) {
       ];
     }
 
-    if (month && year) {
+    if (startDate || endDate) {
+      whereClause.date = {};
+      if (startDate) {
+        const [sYear, sMonth, sDay] = startDate.split('-').map(Number);
+        whereClause.date.gte = new Date(sYear, sMonth - 1, sDay, 0, 0, 0, 0);
+      }
+      if (endDate) {
+        const [eYear, eMonth, eDay] = endDate.split('-').map(Number);
+        whereClause.date.lte = new Date(eYear, eMonth - 1, eDay, 23, 59, 59, 999);
+      }
+    } else if (month && year) {
       const start = new Date(parseInt(year), parseInt(month) - 1, 1);
       const end = new Date(parseInt(year), parseInt(month), 0, 23, 59, 59);
       whereClause.date = { gte: start, lte: end };
+    }
+
+    let orderBy: any = { date: 'desc' };
+    if (sortBy === 'amount') {
+      orderBy = { amount: sortOrder };
+    } else if (sortBy === 'date') {
+      orderBy = { date: sortOrder };
     }
 
     const transactions = await prisma.transaction.findMany({
@@ -44,7 +65,7 @@ export async function GET(request: Request) {
         creditCard: true,
         invoice: true,
       },
-      orderBy: { date: 'desc' },
+      orderBy,
     });
 
     return NextResponse.json(transactions);

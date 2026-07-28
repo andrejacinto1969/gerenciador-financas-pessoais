@@ -18,7 +18,11 @@ export default function TransactionsPage() {
 
       const res = await fetch(url);
       const data = await res.json();
-      setTransactions(Array.isArray(data) ? data : []);
+      const list = Array.isArray(data) ? data : [];
+      const filtered = list.filter(
+        (tx: any) => tx.category?.name !== 'Cartão Crédito' && tx.category?.name !== 'Assinaturas'
+      );
+      setTransactions(filtered);
     } catch (err) {
       console.error(err);
     } finally {

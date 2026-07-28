@@ -6,6 +6,12 @@ export async function GET() {
     const user = await prisma.user.findFirst();
     if (!user) return NextResponse.json({ error: 'Usuário não encontrado' }, { status: 404 });
 
+    // Auto-rename 'Assinaturas' to 'Cartão Crédito' if found
+    await prisma.category.updateMany({
+      where: { name: 'Assinaturas' },
+      data: { name: 'Cartão Crédito' },
+    });
+
     const categories = await prisma.category.findMany({
       where: { OR: [{ userId: user.id }, { isSystem: true }] },
       orderBy: { name: 'asc' },

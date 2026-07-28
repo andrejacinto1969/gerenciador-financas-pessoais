@@ -104,7 +104,8 @@ export async function POST(request: Request) {
 
     // 4. Registrar a transação de pagamento como saída na conta bancária
     const user = await prisma.user.findFirst();
-    const catOut = (await prisma.category.findFirst({ where: { name: 'Assinaturas' } }))
+    const catOut = (await prisma.category.findFirst({ where: { name: 'Cartão Crédito' } }))
+      || (await prisma.category.findFirst({ where: { name: 'Assinaturas' } }))
       || (await prisma.category.findFirst());
 
     await prisma.transaction.create({
