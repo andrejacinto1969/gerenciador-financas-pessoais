@@ -183,6 +183,9 @@ export async function POST(request: Request) {
       );
     }
 
+    const isInvestmentSource = accountId && accountId.startsWith('inv_');
+    const actualAccountId = isInvestmentSource ? null : (accountId || null);
+
     // Transação Avulsa (Pix, Débito, Transferência, Dinheiro)
     const transaction = await prisma.transaction.create({
       data: {
@@ -194,18 +197,54 @@ export async function POST(request: Request) {
         status,
         paymentMethod,
         categoryId,
-        accountId: accountId || null,
+        accountId: actualAccountId,
         notes,
         establishment,
       },
     });
 
-    if (accountId && status === 'PAID') {
-      const delta = type === 'INCOME' ? parseFloat(amount) : -parseFloat(amount);
-      await prisma.account.update({
-        where: { id: accountId },
-        data: { currentBalance: { increment: delta } },
-      });
+    if (status === 'PAID') {
+      const val = parseFloat(amount);
+
+      if (isInvestmentSource) {
+        const investmentId = accountId.replace('inv_', '');
+        const inv = await prisma.investment.findUnique({ where: { id: investmentId } });
+
+        if (inv) {
+          const delta = (type === 'INVESTMENT' || type === 'INCOME') ? val : -val;
+          const newCurrentPrice = Math.max(0, inv.currentPrice + delta);
+
+          await prisma.investment.update({
+            where: { id: investmentId },
+            data: {
+              currentPrice: Math.round(newCurrentPrice * 100) / 100,
+              totalInvested: (type === 'INVESTMENT' || type === 'INCOME')
+                ? Math.round((inv.totalInvested + val) * 100) / 100
+                : Math.max(0, Math.round((inv.totalInvested - val) * 100) / 100),
+            },
+          });
+
+          await prisma.investmentTransaction.create({
+            data: {
+              investmentId: inv.id,
+              type: (type === 'INVESTMENT' || type === 'INCOME') ? 'BUY' : 'SELL',
+              quantity: 1,
+              pricePerUnit: val,
+              fees: 0,
+              totalAmount: val,
+              date: txDate,
+              supplierOrReceiver: inv.institution || 'Destino Lançamento',
+              notes: description,
+            },
+          });
+        }
+      } else if (actualAccountId) {
+        const delta = type === 'INCOME' ? val : -val;
+        await prisma.account.update({
+          where: { id: actualAccountId },
+          data: { currentBalance: { increment: delta } },
+        });
+      }
     }
 
     return NextResponse.json(transaction);

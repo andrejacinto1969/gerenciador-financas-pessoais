@@ -3,9 +3,10 @@
 /.pnp
 .pnp.js
 
-# Next.js Build Output
+# Next.js & Electron Build Output
 /.next/
 /out/
+/dist/
 
 # Environment Variables
 .env

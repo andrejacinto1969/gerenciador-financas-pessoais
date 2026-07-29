@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Header } from '@/components/layout/Header';
-import { Download, Filter, Search, Trash2, ArrowUpCircle, ArrowDownCircle } from 'lucide-react';
+import { Download, Filter, Search, Trash2, ArrowUpCircle, ArrowDownCircle, Coins } from 'lucide-react';
 
 export default function TransactionsPage() {
   const [transactions, setTransactions] = useState<any[]>([]);
@@ -88,6 +88,7 @@ export default function TransactionsPage() {
               <option value="">Todos os Tipos</option>
               <option value="INCOME">Apenas Receitas</option>
               <option value="EXPENSE">Apenas Despesas</option>
+              <option value="INVESTMENT">Apenas Investimentos / Aportes</option>
             </select>
           </div>
         </div>
@@ -109,46 +110,58 @@ export default function TransactionsPage() {
               </thead>
               <tbody className="divide-y divide-slate-800/60">
                 {transactions.length > 0 ? (
-                  transactions.map(tx => (
-                    <tr key={tx.id} className="hover:bg-slate-800/30 transition-colors">
-                      <td className="p-4 text-slate-400">{new Date(tx.date).toLocaleDateString('pt-BR')}</td>
-                      <td className="p-4">
-                        {tx.type === 'INCOME' ? (
-                          <span className="flex items-center space-x-1.5 text-emerald-400 font-semibold">
-                            <ArrowUpCircle className="w-4 h-4" />
-                            <span>Receita</span>
+                  transactions.map(tx => {
+                    const isInvestment = tx.type === 'INVESTMENT' || tx.category?.name === 'Investimento Aporte';
+
+                    return (
+                      <tr key={tx.id} className="hover:bg-slate-800/30 transition-colors">
+                        <td className="p-4 text-slate-400">{new Date(tx.date).toLocaleDateString('pt-BR')}</td>
+                        <td className="p-4">
+                          {tx.type === 'INCOME' ? (
+                            <span className="flex items-center space-x-1.5 text-emerald-400 font-semibold">
+                              <ArrowUpCircle className="w-4 h-4" />
+                              <span>Receita</span>
+                            </span>
+                          ) : isInvestment ? (
+                            <span className="flex items-center space-x-1.5 text-cyan-400 font-semibold">
+                              <Coins className="w-4 h-4" />
+                              <span>Investimento</span>
+                            </span>
+                          ) : (
+                            <span className="flex items-center space-x-1.5 text-rose-400 font-semibold">
+                              <ArrowDownCircle className="w-4 h-4" />
+                              <span>Despesa</span>
+                            </span>
+                          )}
+                        </td>
+                        <td className="p-4 font-medium text-slate-200">
+                          {tx.description}
+                          {tx.establishment && <p className="text-[10px] text-slate-500">{tx.establishment}</p>}
+                        </td>
+                        <td className="p-4">
+                          <span
+                            className="px-2 py-1 rounded text-[10px] font-semibold"
+                            style={{
+                              backgroundColor: `${tx.category?.color || '#6366F1'}20`,
+                              color: tx.category?.color,
+                            }}
+                          >
+                            {tx.category?.name || 'Sem categoria'}
                           </span>
-                        ) : (
-                          <span className="flex items-center space-x-1.5 text-rose-400 font-semibold">
-                            <ArrowDownCircle className="w-4 h-4" />
-                            <span>Despesa</span>
-                          </span>
-                        )}
-                      </td>
-                      <td className="p-4 font-medium text-slate-200">
-                        {tx.description}
-                        {tx.establishment && <p className="text-[10px] text-slate-500">{tx.establishment}</p>}
-                      </td>
-                      <td className="p-4">
-                        <span
-                          className="px-2 py-1 rounded text-[10px] font-semibold"
-                          style={{
-                            backgroundColor: `${tx.category?.color || '#6366F1'}20`,
-                            color: tx.category?.color,
-                          }}
+                        </td>
+                        <td className="p-4 text-slate-400">{tx.account?.name || tx.creditCard?.name || 'N/A'}</td>
+                        <td
+                          className={`p-4 text-right font-bold ${
+                            tx.type === 'INCOME'
+                              ? 'text-emerald-400'
+                              : isInvestment
+                              ? 'text-cyan-400'
+                              : 'text-rose-400'
+                          }`}
                         >
-                          {tx.category?.name || 'Sem categoria'}
-                        </span>
-                      </td>
-                      <td className="p-4 text-slate-400">{tx.account?.name || tx.creditCard?.name || 'N/A'}</td>
-                      <td
-                        className={`p-4 text-right font-bold ${
-                          tx.type === 'INCOME' ? 'text-emerald-400' : 'text-rose-400'
-                        }`}
-                      >
-                        {tx.type === 'INCOME' ? '+' : '-'} R${' '}
-                        {tx.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                      </td>
+                          {tx.type === 'INCOME' ? '+' : '-'} R${' '}
+                          {tx.amount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                        </td>
                       <td className="p-4 text-center">
                         <button
                           onClick={() => handleDelete(tx.id)}
@@ -159,7 +172,8 @@ export default function TransactionsPage() {
                         </button>
                       </td>
                     </tr>
-                  ))
+                  );
+                })
                 ) : (
                   <tr>
                     <td colSpan={7} className="p-8 text-center text-slate-500">

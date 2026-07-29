@@ -12,6 +12,12 @@ export async function GET() {
       data: { name: 'Cartão Crédito' },
     });
 
+    // Auto-migrate 'Investimento Aporte' category to type 'INVESTMENT'
+    await prisma.category.updateMany({
+      where: { name: 'Investimento Aporte' },
+      data: { type: 'INVESTMENT' },
+    });
+
     const categories = await prisma.category.findMany({
       where: { OR: [{ userId: user.id }, { isSystem: true }] },
       orderBy: { name: 'asc' },

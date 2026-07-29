@@ -10,7 +10,25 @@
     "lint": "next lint",
     "db:push": "prisma db push",
     "db:seed": "prisma db seed",
-    "app": "electron ."
+    "app": "electron .",
+    "build:exe": "next build && electron-builder"
+  },
+  "build": {
+    "appId": "com.financasapp.gerenciador",
+    "productName": "FinancasApp",
+    "asar": false,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "package.json",
+      ".next/**/*",
+      "prisma/**/*"
+    ],
+    "win": {
+      "target": "nsis"
+    }
   },
   "prisma": {
     "seed": "node --import tsx/esm prisma/seed.ts"
@@ -40,6 +58,7 @@
     "@types/react-dom": "^18.3.1",
     "autoprefixer": "^10.4.20",
     "electron": "^43.2.0",
+    "electron-builder": "^26.15.3",
     "postcss": "^8.4.49",
     "prisma": "^5.22.0",
     "tailwindcss": "^3.4.15",

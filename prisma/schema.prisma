@@ -213,16 +213,18 @@ model Investment {
 }
 
 model InvestmentTransaction {
-  id           String     @id @default(uuid())
-  investmentId String
-  investment   Investment @relation(fields: [investmentId], references: [id], onDelete: Cascade)
-  type         String     // BUY, SELL, DIVIDEND
-  quantity     Float
-  pricePerUnit Float
-  fees         Float      @default(0.0)
-  totalAmount  Float
-  date         DateTime
-  createdAt    DateTime   @default(now())
+  id                 String     @id @default(uuid())
+  investmentId       String
+  investment         Investment @relation(fields: [investmentId], references: [id], onDelete: Cascade)
+  type               String     // BUY, SELL, DIVIDEND
+  quantity           Float
+  pricePerUnit       Float
+  fees               Float      @default(0.0)
+  totalAmount        Float
+  date               DateTime
+  supplierOrReceiver String?    // Fornecedor (Origem) ou Receptor (Destino) dos valores
+  notes              String?
+  createdAt          DateTime   @default(now())
 }
 
 model Goal {

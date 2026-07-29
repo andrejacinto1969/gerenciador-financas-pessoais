@@ -1,10 +1,9 @@
 const { app, BrowserWindow } = require('electron');
-const { spawn } = require('child_process');
 const http = require('http');
 const path = require('path');
 
 let mainWindow;
-let serverProcess;
+let serverInstance;
 
 function checkServer(url, callback) {
   http.get(url, (res) => {
@@ -20,26 +19,53 @@ function startNextServer(callback) {
       console.log('Servidor já ativo em http://localhost:3000');
       callback();
     } else {
-      console.log('Iniciando servidor Next.js automaticamente...');
-      const isWin = process.platform === 'win32';
-      const cmd = isWin ? 'npm.cmd' : 'npm';
-      
-      serverProcess = spawn(cmd, ['start'], {
-        cwd: __dirname,
-        shell: true,
-        env: { ...process.env, PORT: '3000' }
-      });
+      console.log('Iniciando servidor Next.js embutido...');
+      try {
+        const next = require('next');
+        const nextApp = next({ dev: false, dir: __dirname });
+        const handle = nextApp.getRequestHandler();
 
-      let attempts = 0;
-      const interval = setInterval(() => {
-        attempts++;
-        checkServer('http://localhost:3000', (ready) => {
-          if (ready || attempts >= 30) {
-            clearInterval(interval);
+        nextApp.prepare().then(() => {
+          serverInstance = http.createServer((req, res) => handle(req, res));
+          serverInstance.listen(3000, 'localhost', () => {
+            console.log('Servidor Next.js iniciado com sucesso em http://localhost:3000');
             callback();
-          }
+          });
+        }).catch((err) => {
+          console.error('Erro no prepare do Next.js:', err);
+          callback();
         });
-      }, 500);
+      } catch (err) {
+        console.error('Erro ao carregar módulo next:', err);
+        // Fallback usando child_process se require('next') falhar
+        const { spawn } = require('child_process');
+        const isWin = process.platform === 'win32';
+        const cmd = isWin ? 'npm.cmd' : 'npm';
+        const sys32 = 'C:\\Windows\\System32';
+        const envPath = process.env.PATH ? `${sys32};${process.env.PATH}` : sys32;
+
+        const serverProcess = spawn(cmd, ['start'], {
+          cwd: __dirname,
+          shell: true,
+          env: {
+            ...process.env,
+            PATH: envPath,
+            COMSPEC: process.env.COMSPEC || `${sys32}\\cmd.exe`,
+            PORT: '3000',
+          },
+        });
+
+        let attempts = 0;
+        const interval = setInterval(() => {
+          attempts++;
+          checkServer('http://localhost:3000', (ready) => {
+            if (ready || attempts >= 30) {
+              clearInterval(interval);
+              callback();
+            }
+          });
+        }, 500);
+      }
     }
   });
 }
@@ -72,9 +98,9 @@ app.on('ready', () => {
 });
 
 app.on('window-all-closed', () => {
-  if (serverProcess) {
+  if (serverInstance && serverInstance.close) {
     try {
-      serverProcess.kill();
+      serverInstance.close();
     } catch (e) {}
   }
   if (process.platform !== 'darwin') {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { X, ArrowDownCircle, ArrowUpCircle, CreditCard, Building2 } from 'lucide-react';
+import { X, ArrowDownCircle, ArrowUpCircle, Coins, CreditCard, Building2 } from 'lucide-react';
 
 export function ModalNewTransaction({
   isOpen,
@@ -12,7 +12,7 @@ export function ModalNewTransaction({
   onClose: () => void;
   onSuccess: () => void;
 }) {
-  const [type, setType] = useState<'INCOME' | 'EXPENSE'>('EXPENSE');
+  const [type, setType] = useState<'INCOME' | 'EXPENSE' | 'INVESTMENT'>('EXPENSE');
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
   const [categoryId, setCategoryId] = useState('');
@@ -26,6 +26,7 @@ export function ModalNewTransaction({
   const [categories, setCategories] = useState<any[]>([]);
   const [accounts, setAccounts] = useState<any[]>([]);
   const [cards, setCards] = useState<any[]>([]);
+  const [investments, setInvestments] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -34,25 +35,52 @@ export function ModalNewTransaction({
     }
   }, [isOpen]);
 
+  useEffect(() => {
+    if (categories.length > 0) {
+      const filtered = categories.filter(c => {
+        if (type === 'EXPENSE') return c.type === 'EXPENSE' && c.name !== 'Investimento Aporte';
+        if (type === 'INCOME') return c.type === 'INCOME';
+        if (type === 'INVESTMENT') return c.type === 'INVESTMENT' || c.name === 'Investimento Aporte';
+        return c.type === type;
+      });
+      if (filtered.length > 0) setCategoryId(filtered[0].id);
+    }
+  }, [type, categories]);
+
   const fetchData = async () => {
     try {
-      const [catRes, accRes, cardRes] = await Promise.all([
+      const [catRes, accRes, cardRes, invRes] = await Promise.all([
         fetch('/api/categories').then(r => r.json()),
         fetch('/api/accounts').then(r => r.json()),
         fetch('/api/credit-cards').then(r => r.json()),
+        fetch('/api/investments').then(r => r.json()),
       ]);
 
-      setCategories(catRes || []);
-      setAccounts(accRes.accounts || []);
-      setCards(cardRes || []);
+      const catList = catRes || [];
+      const accList = accRes.accounts || [];
+      const invList = invRes.investments || [];
 
-      if (catRes && catRes.length > 0) {
-        const filtered = catRes.filter((c: any) => c.type === type);
+      setCategories(catList);
+      setAccounts(accList);
+      setCards(cardRes || []);
+      setInvestments(invList);
+
+      if (catList.length > 0) {
+        const filtered = catList.filter((c: any) => {
+          if (type === 'EXPENSE') return c.type === 'EXPENSE' && c.name !== 'Investimento Aporte';
+          if (type === 'INCOME') return c.type === 'INCOME';
+          if (type === 'INVESTMENT') return c.type === 'INVESTMENT' || c.name === 'Investimento Aporte';
+          return c.type === type;
+        });
         if (filtered.length > 0) setCategoryId(filtered[0].id);
       }
-      if (accRes.accounts && accRes.accounts.length > 0) {
-        setAccountId(accRes.accounts[0].id);
+
+      if (accList.length > 0) {
+        setAccountId(accList[0].id);
+      } else if (invList.length > 0) {
+        setAccountId(`inv_${invList[0].id}`);
       }
+
       if (cardRes && cardRes.length > 0) {
         setCreditCardId(cardRes[0].id);
       }
@@ -102,7 +130,12 @@ export function ModalNewTransaction({
 
   if (!isOpen) return null;
 
-  const filteredCategories = categories.filter(c => c.type === type);
+  const filteredCategories = categories.filter(c => {
+    if (type === 'EXPENSE') return c.type === 'EXPENSE' && c.name !== 'Investimento Aporte';
+    if (type === 'INCOME') return c.type === 'INCOME';
+    if (type === 'INVESTMENT') return c.type === 'INVESTMENT' || c.name === 'Investimento Aporte';
+    return c.type === type;
+  });
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
@@ -115,12 +148,12 @@ export function ModalNewTransaction({
           </button>
         </div>
 
-        {/* Type Tabs */}
-        <div className="grid grid-cols-2 p-2 bg-slate-950 gap-2 border-b border-slate-800">
+        {/* Type Tabs: Despesa, Receita, Investimento / Aporte */}
+        <div className="grid grid-cols-3 p-2 bg-slate-950 gap-2 border-b border-slate-800">
           <button
             type="button"
             onClick={() => setType('EXPENSE')}
-            className={`flex items-center justify-center space-x-2 py-2.5 rounded-xl font-medium text-xs transition-all ${
+            className={`flex items-center justify-center space-x-1.5 py-2.5 rounded-xl font-medium text-xs transition-all ${
               type === 'EXPENSE'
                 ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
                 : 'text-slate-400 hover:text-slate-200'
@@ -129,10 +162,11 @@ export function ModalNewTransaction({
             <ArrowDownCircle className="w-4 h-4 text-rose-400" />
             <span>Despesa</span>
           </button>
+
           <button
             type="button"
             onClick={() => setType('INCOME')}
-            className={`flex items-center justify-center space-x-2 py-2.5 rounded-xl font-medium text-xs transition-all ${
+            className={`flex items-center justify-center space-x-1.5 py-2.5 rounded-xl font-medium text-xs transition-all ${
               type === 'INCOME'
                 ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
                 : 'text-slate-400 hover:text-slate-200'
@@ -140,6 +174,19 @@ export function ModalNewTransaction({
           >
             <ArrowUpCircle className="w-4 h-4 text-emerald-400" />
             <span>Receita</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setType('INVESTMENT')}
+            className={`flex items-center justify-center space-x-1.5 py-2.5 rounded-xl font-medium text-xs transition-all ${
+              type === 'INVESTMENT'
+                ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/30'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Coins className="w-4 h-4 text-cyan-400" />
+            <span>Investimento</span>
           </button>
         </div>
 
@@ -176,7 +223,11 @@ export function ModalNewTransaction({
             <input
               type="text"
               required
-              placeholder="Ex: Supermercado Carrefour"
+              placeholder={
+                type === 'INVESTMENT'
+                  ? 'Ex: Aporte Tesouro Selic, CDB Itaú'
+                  : 'Ex: Supermercado Carrefour'
+              }
               value={description}
               onChange={e => setDescription(e.target.value)}
               className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3 py-2.5 text-slate-100 focus:outline-none focus:border-indigo-500"
@@ -199,7 +250,7 @@ export function ModalNewTransaction({
             </select>
           </div>
 
-          {/* Payment Method */}
+          {/* Payment Method & Source Account */}
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-slate-400 font-medium mb-1">Forma de Pagamento</label>
@@ -211,12 +262,12 @@ export function ModalNewTransaction({
                 <option value="PIX">Pix</option>
                 <option value="BANK_TRANSFER">Transferência</option>
                 <option value="DEBIT_CARD">Débito</option>
-                <option value="CREDIT_CARD">Crédito</option>
+                {type !== 'INVESTMENT' && <option value="CREDIT_CARD">Crédito</option>}
                 <option value="CASH">Dinheiro</option>
               </select>
             </div>
 
-            {paymentMethod === 'CREDIT_CARD' ? (
+            {paymentMethod === 'CREDIT_CARD' && type !== 'INVESTMENT' ? (
               <div>
                 <label className="block text-slate-400 font-medium mb-1">Cartão de Crédito</label>
                 <select
@@ -233,45 +284,35 @@ export function ModalNewTransaction({
               </div>
             ) : (
               <div>
-                <label className="block text-slate-400 font-medium mb-1">Conta Bancária</label>
+                <label className="block text-slate-400 font-medium mb-1">
+                  {type === 'INCOME' ? 'Conta Destino (Recebimento)' : 'Conta de Origem'}
+                </label>
                 <select
                   value={accountId}
                   onChange={e => setAccountId(e.target.value)}
-                  className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3 py-2.5 text-slate-100 focus:outline-none focus:border-indigo-500"
+                  className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3 py-2.5 text-slate-100 focus:outline-none focus:border-indigo-500 font-medium"
                 >
-                  {accounts.map(a => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
+                  <optgroup label="Contas Bancárias">
+                    {accounts.map(a => (
+                      <option key={a.id} value={a.id}>
+                        {a.name} (R$ {(a.currentBalance || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })})
+                      </option>
+                    ))}
+                  </optgroup>
+
+                  {investments.length > 0 && (
+                    <optgroup label="Aplicações / Investimentos">
+                      {investments.map(i => (
+                        <option key={`inv_${i.id}`} value={`inv_${i.id}`}>
+                          📊 {i.tickerName} - {i.institution || 'Aplicação'} (R$ {(i.currentPrice || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })})
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
                 </select>
               </div>
             )}
           </div>
-
-          {/* Installments for Credit Card */}
-          {paymentMethod === 'CREDIT_CARD' && (
-            <div>
-              <label className="block text-slate-400 font-medium mb-1">Parcelamento</label>
-              <select
-                value={totalInstallments}
-                onChange={e => setTotalInstallments(e.target.value)}
-                className="w-full bg-slate-800/80 border border-slate-700 rounded-xl px-3 py-2.5 text-slate-100 focus:outline-none focus:border-indigo-500"
-              >
-                <option value="1">À vista (1x)</option>
-                <option value="2">2x parcelado</option>
-                <option value="3">3x parcelado</option>
-                <option value="6">6x parcelado</option>
-                <option value="10">10x parcelado</option>
-                <option value="12">12x parcelado</option>
-              </select>
-              {parseInt(totalInstallments) > 1 && amount && (
-                <p className="text-[11px] text-indigo-400 mt-1">
-                  💡 {totalInstallments} parcelas de R$ {(parseFloat(amount) / parseInt(totalInstallments)).toFixed(2)} (Ajuste de centavos aplicado na 1ª parcela via RN04)
-                </p>
-              )}
-            </div>
-          )}
 
           {/* Actions */}
           <div className="pt-4 flex items-center justify-end space-x-3">
@@ -285,7 +326,11 @@ export function ModalNewTransaction({
             <button
               type="submit"
               disabled={loading}
-              className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold shadow-lg shadow-indigo-500/20 active:scale-95 transition-all"
+              className={`px-5 py-2.5 rounded-xl text-white font-semibold shadow-lg active:scale-95 transition-all ${
+                type === 'INVESTMENT'
+                  ? 'bg-cyan-600 hover:bg-cyan-500 shadow-cyan-500/20'
+                  : 'bg-indigo-600 hover:bg-indigo-500 shadow-indigo-500/20'
+              }`}
             >
               {loading ? 'Salvando...' : 'Salvar Lançamento'}
             </button>

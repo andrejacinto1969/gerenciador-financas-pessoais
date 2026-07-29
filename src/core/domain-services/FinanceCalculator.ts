@@ -25,7 +25,7 @@ export class FinanceCalculator {
     const netPaidTransactions = transactions.reduce((acc, tx) => {
       if (tx.status !== 'PAID') return acc;
       if (tx.type === 'INCOME') return acc + tx.amount;
-      if (tx.type === 'EXPENSE') return acc - tx.amount;
+      if (tx.type === 'EXPENSE' || tx.type === 'INVESTMENT') return acc - tx.amount;
       return acc;
     }, 0);
 
@@ -44,7 +44,7 @@ export class FinanceCalculator {
 
     const netPending = pendingTransactions.reduce((acc, tx) => {
       if (tx.type === 'INCOME') return acc + tx.amount;
-      if (tx.type === 'EXPENSE') return acc - tx.amount;
+      if (tx.type === 'EXPENSE' || tx.type === 'INVESTMENT') return acc - tx.amount;
       return acc;
     }, 0);
 

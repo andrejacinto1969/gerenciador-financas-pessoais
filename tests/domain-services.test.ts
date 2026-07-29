@@ -72,6 +72,25 @@ test('RN07 & RN08 - Preço Médio e Rentabilidade de Investimentos', () => {
   assert.equal(metrics.returnPercentage, 20.0); // +20%
 });
 
+test('Recálculo de movimentações financeiras de investimento em R$ (Aplicações, Resgates e Rendimentos)', () => {
+  const transactions = [
+    { type: 'BUY', totalAmount: 1000, date: '2026-01-01', supplierOrReceiver: 'XP Investimentos' },
+    { type: 'BUY', totalAmount: 500, date: '2026-02-01', supplierOrReceiver: 'XP Investimentos' },
+    { type: 'DIVIDEND', totalAmount: 50, date: '2026-03-01', supplierOrReceiver: 'Conta Itaú' },
+    { type: 'SELL', totalAmount: 200, date: '2026-04-01', supplierOrReceiver: 'Conta Itaú' },
+  ];
+
+  const pos = InvestmentCalculator.recalculatePositionFromTransactions(transactions);
+  assert.equal(pos.totalInvested, 1300); // 1000 + 500 - 200 = 1300
+  assert.equal(pos.totalDividends, 50);
+
+  const metrics = InvestmentCalculator.calculateMonetaryMetrics(pos.totalInvested, 1350, pos.totalDividends);
+  assert.equal(metrics.totalApplied, 1300);
+  assert.equal(metrics.currentValue, 1350);
+  assert.equal(metrics.totalYields, 50);
+  assert.equal(metrics.profitOrLossAmount, 50);
+});
+
 test('RN10 & RN11 - Progresso de Meta e Aporte Mensal Sugerido', () => {
   const progress = GoalCalculator.calculateProgress(15000, 30000);
   assert.equal(progress, 50.0); // 50% concluído

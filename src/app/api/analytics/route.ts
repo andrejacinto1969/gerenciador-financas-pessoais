@@ -28,8 +28,20 @@ export async function GET() {
       return d >= startOfMonth && d <= endOfMonth;
     });
 
-    const monthlyIncome = monthTxs.filter(t => t.type === 'INCOME' && t.status === 'PAID').reduce((acc, t) => acc + t.amount, 0);
-    const monthlyExpense = monthTxs.filter(t => t.type === 'EXPENSE' && t.status === 'PAID').reduce((acc, t) => acc + t.amount, 0);
+    const isInvestmentTx = (t: any) =>
+      t.type === 'INVESTMENT' || t.category?.name === 'Investimento Aporte';
+
+    const monthlyIncome = monthTxs
+      .filter(t => t.type === 'INCOME' && t.status === 'PAID')
+      .reduce((acc, t) => acc + t.amount, 0);
+
+    const monthlyExpense = monthTxs
+      .filter(t => t.type === 'EXPENSE' && !isInvestmentTx(t) && t.status === 'PAID')
+      .reduce((acc, t) => acc + t.amount, 0);
+
+    const monthlyInvestments = monthTxs
+      .filter(t => isInvestmentTx(t) && t.status === 'PAID')
+      .reduce((acc, t) => acc + t.amount, 0);
 
     const { netSavings, savingsRatePercent } = FinanceCalculator.calculateSavingsRate(monthlyIncome, monthlyExpense);
     const projectedBalance = FinanceCalculator.calculateProjectedBalance(currentBalance, transactions, endOfMonth);
@@ -38,21 +50,25 @@ export async function GET() {
     const totalInvestmentsValue = investments.reduce((acc, inv) => acc + (inv.quantity * inv.currentPrice), 0);
     const netWorth = InvestmentCalculator.calculateNetWorth(currentBalance, totalInvestmentsValue);
 
-    // Gastos por Categoria (Donut Chart)
+    // Gastos por Categoria (Donut Chart - Exclui Investimentos)
     const categoryTotals: Record<string, { name: string; color: string; value: number }> = {};
-    monthTxs.filter(t => t.type === 'EXPENSE').forEach(t => {
-      const catName = t.category.name;
-      const catColor = t.category.color;
-      if (!categoryTotals[catName]) {
-        categoryTotals[catName] = { name: catName, color: catColor, value: 0 };
-      }
-      categoryTotals[catName].value += t.amount;
-    });
+    monthTxs
+      .filter(t => t.type === 'EXPENSE' && !isInvestmentTx(t))
+      .forEach(t => {
+        const catName = t.category.name;
+        const catColor = t.category.color;
+        if (!categoryTotals[catName]) {
+          categoryTotals[catName] = { name: catName, color: catColor, value: 0 };
+        }
+        categoryTotals[catName].value += t.amount;
+      });
 
     const categoryBreakdown = Object.values(categoryTotals).sort((a, b) => b.value - a.value);
 
     // Próximos Vencimentos (Próximos 7 dias ou pendentes)
-    const upcomingBills = transactions.filter(t => t.status === 'PENDING' && t.type === 'EXPENSE').slice(0, 5);
+    const upcomingBills = transactions
+      .filter(t => t.status === 'PENDING' && t.type === 'EXPENSE' && !isInvestmentTx(t))
+      .slice(0, 5);
 
     // Evolução Mensal do Fluxo de Caixa (Últimos 6 Meses)
     const cashFlowHistory = [];
@@ -67,7 +83,7 @@ export async function GET() {
         .reduce((acc, t) => acc + t.amount, 0);
 
       const mExpenses = transactions
-        .filter(t => t.type === 'EXPENSE' && new Date(t.date) >= mDate && new Date(t.date) <= mEnd)
+        .filter(t => t.type === 'EXPENSE' && !isInvestmentTx(t) && new Date(t.date) >= mDate && new Date(t.date) <= mEnd)
         .reduce((acc, t) => acc + t.amount, 0);
 
       cashFlowHistory.push({
@@ -83,6 +99,7 @@ export async function GET() {
         currentBalance,
         monthlyIncome,
         monthlyExpense,
+        monthlyInvestments,
         netSavings,
         savingsRatePercent,
         projectedBalance,

@@ -36,7 +36,7 @@ async function main() {
     { name: 'Veículo', type: 'EXPENSE', icon: 'car', color: '#6366F1', isSystem: true },
     { name: 'Lazer', type: 'EXPENSE', icon: 'smile', color: '#14B8A6', isSystem: true },
     { name: 'Cartão Crédito', type: 'EXPENSE', icon: 'credit-card', color: '#A855F7', isSystem: true },
-    { name: 'Investimento Aporte', type: 'EXPENSE', icon: 'piggy-bank', color: '#06B6D4', isSystem: true },
+    { name: 'Investimento Aporte', type: 'INVESTMENT', icon: 'piggy-bank', color: '#06B6D4', isSystem: true },
   ];
 
   for (const cat of defaultCategories) {

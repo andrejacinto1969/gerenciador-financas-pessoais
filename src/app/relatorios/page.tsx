@@ -100,9 +100,13 @@ export default function ReportsPage() {
   const filteredAndSortedExpenses = useMemo(() => {
     let result = [...expenses];
 
-    // Excluir a categoria "Cartão Crédito" (e "Assinaturas") da listagem de gastos
+    // Excluir "Cartão Crédito", "Assinaturas" e "Investimento Aporte" da listagem de despesas
     result = result.filter(
-      tx => tx.category?.name !== 'Cartão Crédito' && tx.category?.name !== 'Assinaturas'
+      tx =>
+        tx.category?.name !== 'Cartão Crédito' &&
+        tx.category?.name !== 'Assinaturas' &&
+        tx.category?.name !== 'Investimento Aporte' &&
+        tx.type !== 'INVESTMENT'
     );
 
     if (searchQuery.trim()) {
