@@ -15,6 +15,8 @@ import {
   Wallet,
 } from 'lucide-react';
 
+import { APP_VERSION } from '@/lib/version';
+
 const menuItems = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/transacoes', label: 'Transações', icon: ArrowUpDown },
@@ -68,7 +70,7 @@ export function Sidebar() {
       </div>
 
       {/* User / Footer */}
-      <div className="p-4 border-t border-slate-800">
+      <div className="p-4 border-t border-slate-800 space-y-3">
         <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-800/40">
           <div className="flex items-center space-x-3">
             <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-500 flex items-center justify-center font-bold text-white text-xs">
@@ -80,6 +82,13 @@ export function Sidebar() {
             </div>
           </div>
           <Settings className="w-4 h-4 text-slate-400 cursor-pointer hover:text-slate-200" />
+        </div>
+
+        <div className="flex items-center justify-between px-2 pt-1 text-[11px] text-slate-500 font-medium">
+          <span>Versão do sistema:</span>
+          <span className="font-mono text-indigo-400 font-semibold bg-indigo-500/10 px-2 py-0.5 rounded border border-indigo-500/20">
+            v{APP_VERSION}
+          </span>
         </div>
       </div>
     </aside>
